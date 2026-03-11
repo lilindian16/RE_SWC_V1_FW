@@ -1,0 +1,5 @@
+v3.0.0
+    - Changed learning mode trigger. Previous method would double press the encoder. New method is hold encoder >= 5s
+
+v2.0.0
+    - Added support for JVC and Kenwood headunits

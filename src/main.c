@@ -36,7 +36,7 @@
 /* Amount of ticks required for the button press timer */
 #define BUTTON_TIMER_PERIOD_mS 500
 #define BUTTON_TIMER_PRESCALER 2
-#define TIMER_TICKS_PER_mS     (F_CPU / BUTTON_TIMER_PRESCALER / 1000)
+#define TIMER_TICKS_PER_mS (F_CPU / BUTTON_TIMER_PRESCALER / 1000)
 
 /* Ceiling and floor for encoder rotation counts */
 #define MIN_ENCODER_COUNT -1
@@ -45,10 +45,11 @@
 /* Encoder state flags */
 #define ENCODER_FLAG_ENCODER_BUTTON_SINGLE_PRESS_BM (1 << 0)
 #define ENCODER_FLAG_ENCODER_BUTTON_DOUBLE_PRESS_BM (1 << 1)
-#define ENCODER_FLAG_ENCODER_BUTTON_HELD_BM         (1 << 2)
-#define ENCODER_FLAG_BUTTON_TIMER_STARTED_BM        (1 << 3)
+#define ENCODER_FLAG_ENCODER_BUTTON_HELD_BM (1 << 2)
+#define ENCODER_FLAG_BUTTON_TIMER_STARTED_BM (1 << 3)
+#define LEARNING_MODE_ENABLED_FLAG (1 << 4)
 
-#define EEPROM_START_ADDRESS          0x00
+#define EEPROM_START_ADDRESS 0x00
 #define EEPROM_HEADUNIT_BRAND_ADDRESS 0x04
 
 /**
@@ -61,12 +62,17 @@
 #endif
 #ifdef eeprom_busy_wait
 #undef eeprom_busy_wait
-#define eeprom_busy_wait()                                                                                             \
-    do {                                                                                                               \
+#define eeprom_busy_wait() \
+    do                     \
+    {                      \
     } while (!eeprom_is_ready())
 #endif
 
-typedef enum { PROGRAM_STATE_CHANGING_HEADUNIT_BRAND, PRORGAM_STATE_NORMAL } Program_State_t;
+typedef enum
+{
+    PROGRAM_STATE_CHANGING_HEADUNIT_BRAND,
+    PRORGAM_STATE_NORMAL
+} Program_State_t;
 
 /* Create the program state machine and default to normal */
 Program_State_t current_program_state = PRORGAM_STATE_NORMAL;
@@ -83,7 +89,8 @@ volatile uint8_t encoder_flags = 0;
 /* Create a tick int so we can increment the amount of ms a timer has been running for */
 volatile int timer_ms_ticks = 0;
 
-static inline void start_button_timer(void) {
+static inline void start_button_timer(void)
+{
     /* Make sure the clock is disabled before configuring it */
     TCB0_CTRLA = 0x00;
     /* Set the timer mode */
@@ -100,17 +107,19 @@ static inline void start_button_timer(void) {
     TCB0_CTRLA |= TCB_ENABLE_bm;
 }
 
-ISR(TCB0_INT_vect) {
+ISR(TCB0_INT_vect)
+{
     /* Clear the ISR */
     TCB0_INTFLAGS = TCB_CAPT_bm;
 
     /* Get the current value of ticks - this is volatile so disable interrupts */
     cli();
-    timer_ms_ticks++;
+    timer_ms_ticks += 1;
     int ticks = timer_ms_ticks;
     sei();
 
-    if (ticks >= BUTTON_TIMER_PERIOD_mS) {
+    if (ticks >= BUTTON_TIMER_PERIOD_mS)
+    {
         /* Clear the flags */
         encoder_flags &= ~(ENCODER_FLAG_BUTTON_TIMER_STARTED_BM);
 
@@ -121,12 +130,14 @@ ISR(TCB0_INT_vect) {
 
         /* Check the state of the button input. If it is still high, we have a long press. If not, we have a
          * short press */
-        if (PORTA_IN & PIN2_bm) {
+        if (PORTA_IN & PIN2_bm)
+        {
             /* Button was pressed and is now released. Enable button pressed flag */
             encoder_flags |= ENCODER_FLAG_ENCODER_BUTTON_SINGLE_PRESS_BM;
         }
 
-        else {
+        else
+        {
             /* The button is still pressed. Enable the button held flag */
             encoder_flags |= ENCODER_FLAG_ENCODER_BUTTON_HELD_BM;
         }
@@ -138,12 +149,14 @@ ISR(TCB0_INT_vect) {
     TCB0_CTRLA |= TCB_ENABLE_bm;
 }
 
-ISR(PORTA_PORT_vect) {
+ISR(PORTA_PORT_vect)
+{
     /* Cear the interrupt flag. The only input to trigger ISR is the encoder switch */
     PORTA.INTFLAGS = PIN2_bm;
 
     /* Check if the button press timer has been started */
-    if (!(encoder_flags & ENCODER_FLAG_BUTTON_TIMER_STARTED_BM)) {
+    if (!(encoder_flags & ENCODER_FLAG_BUTTON_TIMER_STARTED_BM))
+    {
         /* Timer not started, this is the first button press. Set the timer started
         flag and start the timer */
         encoder_flags |= ENCODER_FLAG_BUTTON_TIMER_STARTED_BM;
@@ -159,24 +172,29 @@ ISR(PORTA_PORT_vect) {
     encoder_count = 0;
 }
 
-ISR(PORTB_PORT_vect) {
+ISR(PORTB_PORT_vect)
+{
     /* Encoder A triggered interrupt */
     PORTB.INTFLAGS = PIN2_bm; // Clear the interrupt flag
     /* We now need to check encoder B state on Port A */
-    if (PORTA_IN & PIN6_bm) {
+    if (PORTA_IN & PIN6_bm)
+    {
         /* We have a CCW rotation */
-        if (encoder_count > MIN_ENCODER_COUNT) {
+        if (encoder_count > MIN_ENCODER_COUNT)
+        {
             encoder_count -= 1;
         }
         return;
     }
     /* We have a CW rotation */
-    if (encoder_count < MAX_ENCODER_COUNT) {
+    if (encoder_count < MAX_ENCODER_COUNT)
+    {
         encoder_count += 1;
     }
 }
 
-int main(void) {
+int main(void)
+{
     /* Disable CLKOUT. Set clock src to internal 20MHz */
     _PROTECTED_WRITE(CLKCTRL_MCLKCTRLA, CLKCTRL_CLKSEL_OSC20M_gc);
     /* Enable prescaler with 10x div. F_CPU = 2MHz */
@@ -184,20 +202,22 @@ int main(void) {
 
     /* Read the EEPROM to see if we have ever used it */
     eeprom_busy_wait();
-    uint32_t eeprom_header = eeprom_read_dword((uint32_t*)EEPROM_START_ADDRESS);
-    if (eeprom_header != 0xDEADBEEF) {
+    uint32_t eeprom_header = eeprom_read_dword((uint32_t *)EEPROM_START_ADDRESS);
+    if (eeprom_header != 0xDEADBEEF)
+    {
         eeprom_busy_wait();
-        eeprom_update_dword((uint32_t*)EEPROM_START_ADDRESS, 0xDEADBEEF);
+        eeprom_update_dword((uint32_t *)EEPROM_START_ADDRESS, 0xDEADBEEF);
         eeprom_busy_wait();
-        eeprom_update_byte((uint8_t*)EEPROM_HEADUNIT_BRAND_ADDRESS, (uint8_t)HEADUNIT_GENERIC_RESISTIVE); // Default to
-                                                                                                          // resistive
-                                                                                                          // HU
+        eeprom_update_byte((uint8_t *)EEPROM_HEADUNIT_BRAND_ADDRESS, (uint8_t)HEADUNIT_GENERIC_RESISTIVE); // Default to
+                                                                                                           // resistive
+                                                                                                           // HU
         current_headunit_brand = HEADUNIT_GENERIC_RESISTIVE;
     }
 
-    else {
+    else
+    {
         eeprom_busy_wait();
-        current_headunit_brand = (Headunit_Brand_t)eeprom_read_byte((uint8_t*)EEPROM_HEADUNIT_BRAND_ADDRESS);
+        current_headunit_brand = (Headunit_Brand_t)eeprom_read_byte((uint8_t *)EEPROM_HEADUNIT_BRAND_ADDRESS);
     }
 
     /* Set output direction for Port A. All others will be input */
@@ -218,15 +238,18 @@ int main(void) {
     PORTB.PIN3CTRL = PORT_PULLUPEN_bm;
 
     uint8_t count = 0;
-    while (!(PORTA_IN & PIN2_bm) && count < 5) {
+    while (!(PORTA_IN & PIN2_bm) && count < 5)
+    {
         _delay_ms(1000);
         count++;
     }
 
-    if (count == 5) {
+    if (count == 5)
+    {
         current_program_state = PROGRAM_STATE_CHANGING_HEADUNIT_BRAND;
         /* Pulse the LED while the button is still being held */
-        while (!(PORTA_IN & PIN2_bm)) {
+        while (!(PORTA_IN & PIN2_bm))
+        {
             PORTA.OUTSET = PIN4_bm; // Turn on LED
             _delay_ms(100);
             PORTA.OUTCLR = PIN4_bm; // Turn off LED
@@ -240,12 +263,15 @@ int main(void) {
         current_headunit_brand = HEADUNIT_BRAND_UNKNOWN;
 
         /* Wait until the user has held the button to confirm their input */
-        while (!(encoder_flags & ENCODER_FLAG_ENCODER_BUTTON_HELD_BM)) {
+        while (!(encoder_flags & ENCODER_FLAG_ENCODER_BUTTON_HELD_BM))
+        {
             /* Flash the LED each time the button is pressed to show the increment of the counter */
-            if (encoder_flags & ENCODER_FLAG_ENCODER_BUTTON_SINGLE_PRESS_BM) {
+            if (encoder_flags & ENCODER_FLAG_ENCODER_BUTTON_SINGLE_PRESS_BM)
+            {
                 encoder_flags &= ~(ENCODER_FLAG_ENCODER_BUTTON_SINGLE_PRESS_BM); // Clear the flag
                 /* Increment the current headunit index if we are within the bounds */
-                if (current_headunit_brand != HEADUNIT_BRAND_ERROR) {
+                if (current_headunit_brand != HEADUNIT_BRAND_ERROR)
+                {
                     current_headunit_brand = (Headunit_Brand_t)((uint8_t)current_headunit_brand + 1);
                 }
                 PORTA.OUTSET = PIN4_bm; // Turn on LED
@@ -258,29 +284,33 @@ int main(void) {
         /* We reach here after holding the button to confirm our entry */
         encoder_flags &= ~(ENCODER_FLAG_ENCODER_BUTTON_HELD_BM); // Clear the flag
         /* We keep the LED on while the user has the button held. Turn it off when released */
-        while (!(PORTA_IN & PIN2_bm)) {
+        while (!(PORTA_IN & PIN2_bm))
+        {
             PORTA.OUTSET = PIN4_bm;
         }
         PORTA.OUTCLR = PIN4_bm; // Turn off LED
 
         /* Write the headunit brand enum to EEPROM */
         eeprom_busy_wait();
-        eeprom_update_byte((uint8_t*)EEPROM_HEADUNIT_BRAND_ADDRESS, (uint8_t)current_headunit_brand);
+        eeprom_update_byte((uint8_t *)EEPROM_HEADUNIT_BRAND_ADDRESS, (uint8_t)current_headunit_brand);
         _delay_ms(2500);
     }
 
     /* We didn't enter config mode so wait to show the LED */
-    else {
+    else
+    {
         _delay_ms(500);
     }
 
     /* Default back to the base HU if there is an error when retrieving the HU brand saved */
-    if (current_headunit_brand == HEADUNIT_BRAND_UNKNOWN || current_headunit_brand == HEADUNIT_BRAND_ERROR) {
+    if (current_headunit_brand == HEADUNIT_BRAND_UNKNOWN || current_headunit_brand == HEADUNIT_BRAND_ERROR)
+    {
         current_headunit_brand = HEADUNIT_GENERIC_RESISTIVE;
     }
 
     /* Pulse the LED x number of times to show index of current headunit selected */
-    for (uint8_t i = 0; i < (uint8_t)current_headunit_brand; i++) {
+    for (uint8_t i = 0; i < (uint8_t)current_headunit_brand; i++)
+    {
         PORTA.OUTSET = PIN4_bm; // Turn on LED
         _delay_ms(100);
         PORTA.OUTCLR = PIN4_bm; // Turn off LED
@@ -295,58 +325,124 @@ int main(void) {
     /* Reset all the encoder flags to avoid any errors */
     encoder_flags = 0;
 
-    while (1) {
+    while (1)
+    {
         /* Check if we have any input events */
-        while (encoder_count || encoder_flags) {
-            if (encoder_count != 0) {
+        while (encoder_count || encoder_flags)
+        {
+            if (encoder_count != 0)
+            {
                 PORTA.OUTSET = PIN4_bm; // Turn on LED
-                if (encoder_count > 0) {
+                if (encoder_count > 0)
+                {
                     /* SWC OUT 1 to increase the volume */
                     encoder_count--;
-                    if (encoder_flags & ENCODER_FLAG_ENCODER_BUTTON_DOUBLE_PRESS_BM) {
-                        encoder_flags &= ~(ENCODER_FLAG_ENCODER_BUTTON_DOUBLE_PRESS_BM); // Clear the flag
+                    if (encoder_flags & LEARNING_MODE_ENABLED_FLAG)
+                    {
+                        encoder_flags &= ~(LEARNING_MODE_ENABLED_FLAG); // Clear the flag
                         headunit_volume_up(true);
-                    } else {
+                    }
+                    else
+                    {
                         headunit_volume_up(false);
                     }
                 }
 
-                else {
+                else
+                {
                     /* SWC OUT 2 to decrease the volume */
                     encoder_count++;
-                    if (encoder_flags & ENCODER_FLAG_ENCODER_BUTTON_DOUBLE_PRESS_BM) {
-                        encoder_flags &= ~(ENCODER_FLAG_ENCODER_BUTTON_DOUBLE_PRESS_BM); // Clear the flag
+                    if (encoder_flags & LEARNING_MODE_ENABLED_FLAG)
+                    {
+                        encoder_flags &= ~(LEARNING_MODE_ENABLED_FLAG); // Clear the flag
                         headunit_volume_down(true);
-                    } else {
+                    }
+                    else
+                    {
                         headunit_volume_down(false);
                     }
                 }
                 PORTA.OUTCLR = PIN4_bm; // Turn off LED
             }
-            if (encoder_flags & ENCODER_FLAG_ENCODER_BUTTON_SINGLE_PRESS_BM) {
+
+            if (encoder_flags & ENCODER_FLAG_ENCODER_BUTTON_SINGLE_PRESS_BM)
+            {
                 encoder_flags &= ~(ENCODER_FLAG_ENCODER_BUTTON_SINGLE_PRESS_BM); // Clear the flag
                 PORTA.OUTSET = PIN4_bm;                                          // Turn on LED
-                if (encoder_flags & ENCODER_FLAG_ENCODER_BUTTON_DOUBLE_PRESS_BM) {
-                    encoder_flags &= ~(ENCODER_FLAG_ENCODER_BUTTON_DOUBLE_PRESS_BM);
+                if (encoder_flags & LEARNING_MODE_ENABLED_FLAG)
+                {
+                    encoder_flags &= ~(LEARNING_MODE_ENABLED_FLAG);
                     headunit_button_short_press(true);
-                } else {
+                }
+                else
+                {
                     headunit_button_short_press(false);
                 }
                 PORTA.OUTCLR = PIN4_bm; // Turn off LED
             }
 
-            if (encoder_flags & ENCODER_FLAG_ENCODER_BUTTON_HELD_BM) {
-                encoder_flags &= ~(ENCODER_FLAG_ENCODER_BUTTON_HELD_BM); // Clear the flag
-                PORTA.OUTSET = PIN4_bm;                                  // Turn on LED
-                headunit_button_held(false);
-                PORTA.OUTCLR = PIN4_bm; // Turn off LED
+            if (encoder_flags & ENCODER_FLAG_ENCODER_BUTTON_DOUBLE_PRESS_BM)
+            {
+                PORTA.OUTSET = PIN4_bm; // Turn on LED
+                if (encoder_flags & LEARNING_MODE_ENABLED_FLAG)
+                {
+                    encoder_flags &= ~(LEARNING_MODE_ENABLED_FLAG);
+                    headunit_button_double_pressed(true);
+                }
+                else
+                {
+                    headunit_button_double_pressed(false);
+                }
+                PORTA.OUTCLR = PIN4_bm;                                          // Turn off LED
+                encoder_flags &= ~(ENCODER_FLAG_ENCODER_BUTTON_DOUBLE_PRESS_BM); // Clear the flag
             }
 
-            if (encoder_flags & ENCODER_FLAG_ENCODER_BUTTON_DOUBLE_PRESS_BM) {
-                headunit_button_double_pressed(false);
-                if (current_headunit_brand != HEADUNIT_GENERIC_RESISTIVE) {
-                    encoder_flags &= ~(ENCODER_FLAG_ENCODER_BUTTON_DOUBLE_PRESS_BM); // Clear the flag
+            if (encoder_flags & ENCODER_FLAG_ENCODER_BUTTON_HELD_BM)
+            {
+                if (!(encoder_flags & LEARNING_MODE_ENABLED_FLAG))
+                {
+                    /* Button was held for 500ms. Now we wait to see if it is pressed for 5s to enable learning mode.
+                    This would be 5000 - 500ms = 450ms = 9 ticks @ 500ms period */
+                    uint32_t held_count_ticks = 0;
+                    while (!(PORTA_IN & PIN2_bm))
+                    {
+                        held_count_ticks += 1;
+                        _delay_ms(500);
+                        if (held_count_ticks >= 9)
+                        {
+                            PORTA.OUTSET = PIN4_bm; // Turn on the LED after the required hold time for learning mode
+                        }
+                    }
+
+                    if (held_count_ticks >= 9)
+                    {
+                        encoder_flags |= LEARNING_MODE_ENABLED_FLAG;             // Enable the learning mode flag}
+                        encoder_flags &= ~(ENCODER_FLAG_ENCODER_BUTTON_HELD_BM); // Clear the button held flag
+                    }
+
+                    else
+                    {
+                        encoder_flags &= ~(ENCODER_FLAG_ENCODER_BUTTON_HELD_BM); // Clear the flag
+                        PORTA.OUTSET = PIN4_bm;                                  // Turn on LED
+                        headunit_button_held(false);
+                        PORTA.OUTCLR = PIN4_bm; // Turn off LED
+                    }
                 }
+
+                else
+                {
+                    encoder_flags &= ~(ENCODER_FLAG_ENCODER_BUTTON_HELD_BM); // Clear the flag
+                    PORTA.OUTSET = PIN4_bm;                                  // Turn on LED
+                    headunit_button_held(true);
+                    PORTA.OUTCLR = PIN4_bm; // Turn off LED
+                    encoder_flags &= ~(LEARNING_MODE_ENABLED_FLAG);
+                }
+            }
+
+            if (encoder_flags & LEARNING_MODE_ENABLED_FLAG)
+            {
+                PORTA.OUTTGL = PIN4_bm; // Toggle the LED
+                _delay_ms(100);         // Let it sit in the new state for a while
             }
         }
 
@@ -355,7 +451,7 @@ int main(void) {
         SLPCTRL.CTRLA = (SLEEP_ENABLED_gc | SLPCTRL_SMODE_PDOWN_gc); // Enable sleep control. Set mode to POWERDOWN
         sei();                                                       // Enable global interrupts
         sleep_cpu();                                                 // Enter sleep mode
-        SLPCTRL.CTRLA = 0x00; // We return here when device wakes up. Disable sleep
+        SLPCTRL.CTRLA = 0x00;                                        // We return here when device wakes up. Disable sleep
     }
     return 0;
 }
