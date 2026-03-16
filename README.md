@@ -25,6 +25,32 @@ FW version 2.0.0 makes the RE_SWC compatible with (most likely) every JVC and Ke
 | Button Double Press |        Any        |   Next Track   |  Next Track  |
 |     Button Held     |        Any        | Previous Track |     Mute     |
 
+## Updating Firmware
+
+1. Download the latest firmware hex file from the [releases page](https://github.com/lilindian16/RE_SWC_V1_FW/releases)
+
+> [!WARNING]
+> Only download firmware built for hardwre version V1 of the kit
+
+2. Head to the WebUPDI flashing tool: https://manuelkasper.github.io/webupdi/
+
+> [!NOTE]
+> This is an external tool made by and hosted by [Manuel Kasper](https://github.com/manuelkasper). Check out his repo and other projects.
+
+3. Set the baudrate to 115200
+4. Connect your volume knob kit to your PC using a USB C data and power cable
+5. Click `Connect` and choose the device with `WCH` in the name
+
+> [!TIP]
+> The log on the right of the screen will let you know if connection has been successful
+
+6. Click `Choose File` and select the latest firmware file that was downloaded
+
+7. `Target Device` should automatically be selected but if not, set it to `attiny414`
+8. Ensure `Target Memory` is set to `Flash Memory`
+
+9. Click `Program File`. The log on the right should indicate a successful update
+
 ## Requirements For FW Dev & Flashing
 
 - PlatformIO - I like running it as an extension in VSCode
